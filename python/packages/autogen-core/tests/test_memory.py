@@ -51,6 +51,35 @@ def test_memory_component_dump_config_to_base_model() -> None:
     assert len(config.config["memory_contents"]) == 1
 
 
+@pytest.mark.parametrize("mime_type", list(MemoryMimeType))
+def test_memory_content_round_trip_restores_mime_type_enum(mime_type: MemoryMimeType) -> None:
+    """Test that serialized MIME types are restored to enum members."""
+    content = MemoryContent(content="test", mime_type=mime_type)
+    round_tripped = MemoryContent.model_validate(content.model_dump())
+    assert round_tripped.mime_type is mime_type
+
+
+def test_memory_content_round_trip_preserves_custom_mime_type() -> None:
+    """Test that custom MIME type strings remain strings after a round trip."""
+    content = MemoryContent(content="test", mime_type="application/x-custom")
+    round_tripped = MemoryContent.model_validate(content.model_dump())
+    assert round_tripped.mime_type == "application/x-custom"
+    assert isinstance(round_tripped.mime_type, str)
+
+
+@pytest.mark.asyncio
+async def test_list_memory_dump_and_load_restores_mime_type_enum() -> None:
+    """Test that MIME types survive a component dump/load round trip as enum members."""
+    memory = ListMemory(name="test_memory")
+    await memory.add(MemoryContent(content="test", mime_type=MemoryMimeType.MARKDOWN))
+
+    config = memory.dump_component()
+    assert config.config["memory_contents"][0]["mime_type"] == "text/markdown"
+
+    loaded = ListMemory.load_component(config)
+    assert loaded.content[0].mime_type is MemoryMimeType.MARKDOWN
+
+
 def test_memory_abc_implementation() -> None:
     """Test that Memory ABC is properly implemented."""
 
